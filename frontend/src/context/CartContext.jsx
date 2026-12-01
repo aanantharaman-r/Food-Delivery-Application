@@ -61,7 +61,7 @@ export const CartProvider = ({ children }) => {
 
   // Revalidate cart items against backend to check current availability & prices
   const validateCartItems = async () => {
-    if (!items || items.length === 0) return
+    if (!items || items.length === 0) return items
 
     try {
       const res = await fetch('http://localhost:5000/api/foods?includeUnavailable=true')
@@ -72,6 +72,7 @@ export const CartProvider = ({ children }) => {
           if (f && f._id) foodMap.set(f._id, f)
         })
 
+        let latestList = items
         setItems(prevItems => {
           let hasChanges = false
           const updated = prevItems.map(item => {
@@ -97,12 +98,15 @@ export const CartProvider = ({ children }) => {
             }
             return item
           })
-          return hasChanges ? updated : prevItems
+          latestList = hasChanges ? updated : prevItems
+          return latestList
         })
+        return latestList
       }
     } catch (err) {
       console.warn('Cart revalidation warning:', err.message)
     }
+    return items
   }
 
   // Run cart validation on initial mount and when window regains focus
@@ -130,6 +134,8 @@ export const CartProvider = ({ children }) => {
     if (!food) return
     if (food.isAvailable === false) return
     const id = getItemId(food)
+    if (!id) return
+    const safeQty = Math.max(1, parseInt(quantity, 10) || 1)
 
     setItems(prev => {
       const existing = prev.find(item => getItemId(item.food) === id)
@@ -137,11 +143,11 @@ export const CartProvider = ({ children }) => {
         if (existing.food?.isAvailable === false) return prev
         return prev.map(item =>
           getItemId(item.food) === id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: item.quantity + safeQty }
             : item
         )
       }
-      return [...prev, { food: { ...food, isAvailable: true }, quantity }]
+      return [...prev, { food: { ...food, isAvailable: true }, quantity: safeQty }]
     })
   }
 
@@ -202,11 +208,11 @@ export const CartProvider = ({ children }) => {
   let discountAmount = 0
   let isFreeDelivery = false
 
-  if (appliedCoupon && subtotal > 0) {
+  if (appliedCoupon && subtotal >= (appliedCoupon.minOrder || 0) && subtotal > 0) {
     if (appliedCoupon.isFreeDelivery) {
       isFreeDelivery = true
     } else if (appliedCoupon.discountPercent) {
-      const rawDiscount = (subtotal * appliedCoupon.discountPercent) / 100
+      const rawDiscount = Math.round((subtotal * appliedCoupon.discountPercent) / 100)
       discountAmount = appliedCoupon.maxDiscount
         ? Math.min(rawDiscount, appliedCoupon.maxDiscount)
         : rawDiscount

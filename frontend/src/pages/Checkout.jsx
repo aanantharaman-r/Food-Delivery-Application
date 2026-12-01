@@ -133,12 +133,15 @@ export const Checkout = () => {
 
     try {
       // Re-verify cart availability right before placing order
-      if (validateCartItems) {
-        await validateCartItems()
+      const latestItems = validateCartItems ? await validateCartItems() : items
+      const activeItems = Array.isArray(latestItems) ? latestItems : items
+
+      if (activeItems.length === 0) {
+        throw new Error('Your cart is empty.')
       }
 
       // Recheck after revalidation
-      const currentUnavailable = items.filter(i => i.food && i.food.isAvailable === false)
+      const currentUnavailable = activeItems.filter(i => i.food && i.food.isAvailable === false)
       if (currentUnavailable.length > 0) {
         throw new Error(
           `"${currentUnavailable.map(i => i.food.name).join(', ')}" is out of stock. Please remove it from your cart.`
@@ -146,7 +149,7 @@ export const Checkout = () => {
       }
 
       const orderPayload = {
-        items: items.map(i => ({
+        items: activeItems.map(i => ({
           food: i.food._id || i.food.id,
           name: i.food.name,
           price: Number(i.food.price),

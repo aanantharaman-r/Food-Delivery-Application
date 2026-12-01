@@ -136,7 +136,7 @@ router.post("/", authMiddleware, async (req, res) => {
       ["FEAST50", "FOODIE20", "TOMATO"].includes(normalizedCoupon) &&
       calculatedSubtotal >= 150
     ) {
-      discountAmount = Math.min((calculatedSubtotal * 20) / 100, 100);
+      discountAmount = Math.min(Math.round((calculatedSubtotal * 20) / 100), 100);
     }
 
     // Server-side delivery, packaging, tax, and total calculation
