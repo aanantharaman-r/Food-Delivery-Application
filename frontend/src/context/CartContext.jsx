@@ -240,7 +240,14 @@ export const CartProvider = ({ children }) => {
 
   const selectedAddress = addresses.find(a => a.id === selectedAddressId) || addresses[0]
 
-  const placeOrder = ({ paymentMethod, deliveryNotes, savedDbOrder }) => {
+  const placeOrder = ({
+    paymentMethod,
+    deliveryNotes,
+    savedDbOrder,
+    customerName,
+    customerPhone,
+    deliveryAddress
+  }) => {
     const newOrderId = savedDbOrder?._id
       ? `ORD-${savedDbOrder._id.slice(-6).toUpperCase()}`
       : 'ORD-' + Math.floor(10000 + Math.random() * 90000)
@@ -255,32 +262,45 @@ export const CartProvider = ({ children }) => {
       restaurantImage:
         items[0]?.food?.image ||
         'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=400&q=80',
-      items: items.map(i => ({
-        food: i.food._id || i.food.id,
-        name: i.food.name,
-        quantity: i.quantity,
-        price: i.food.price
-      })),
+      items: savedDbOrder?.items?.length
+        ? savedDbOrder.items.map(i => ({
+            food: i.food?._id || i.food,
+            name: i.name || i.food?.name,
+            quantity: i.quantity,
+            price: i.price
+          }))
+        : items.map(i => ({
+            food: i.food._id || i.food.id,
+            name: i.food.name,
+            quantity: i.quantity,
+            price: i.food.price
+          })),
       itemTotal: subtotal,
       discount: discountAmount,
       deliveryFee,
       tax,
       packagingFee,
-      total: grandTotal,
+      total: savedDbOrder?.totalAmount ?? grandTotal,
+      customerName: savedDbOrder?.customerName || customerName || 'Customer',
+      customerPhone: savedDbOrder?.customerPhone || customerPhone || '',
       status: savedDbOrder?.orderStatus || 'Order Placed',
       orderStatus: savedDbOrder?.orderStatus || 'PLACED',
       stepIndex: 0,
       paymentMethod: paymentMethod || 'Cash on Delivery',
-      deliveryNotes: deliveryNotes || '',
+      paymentStatus: savedDbOrder?.paymentStatus || 'PENDING',
+      deliveryNotes: savedDbOrder?.deliveryNotes || deliveryNotes || '',
       deliveryPartner: {
         name: 'David Reynolds',
         rating: 4.95,
         phone: '+91 98765 43210',
         vehicle: 'Yamaha Scooter • TN 09 AB 4321'
       },
-      address: selectedAddress
-        ? `${selectedAddress.street}, ${selectedAddress.city}`
-        : 'Default Delivery Address',
+      address:
+        savedDbOrder?.deliveryAddress ||
+        deliveryAddress ||
+        (selectedAddress
+          ? `${selectedAddress.street}, ${selectedAddress.city}`
+          : 'Default Delivery Address'),
       eta: '25-35 mins'
     }
 

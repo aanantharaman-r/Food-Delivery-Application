@@ -124,12 +124,12 @@ export const Cart = () => {
         )}
 
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-slate-500">Subtotal</span>
+          <span className="text-xs font-medium text-slate-500">Total (incl. fees &amp; tax)</span>
           <span className="font-black text-sm text-slate-900">₹{total.toFixed(2)}</span>
         </div>
         <button
           onClick={() => navigate('/checkout')}
-          disabled={hasUnavailableItems}
+          disabled={items.length === 0 || hasUnavailableItems}
           className="block w-full text-center py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs rounded-xl shadow-md shadow-orange-500/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-orange-600"
         >
           {hasUnavailableItems ? 'Remove Out of Stock Items' : 'Checkout'}

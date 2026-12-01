@@ -1,12 +1,13 @@
 
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Lock, Mail, ArrowRight, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/Toast'
 
 export const Login = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const { login } = useAuth()
   const { showToast } = useToast()
 
@@ -28,7 +29,11 @@ export const Login = () => {
         variant: 'success',
       })
 
-      navigate(loggedInUser.role === 'admin' ? '/admin' : '/profile')
+      const redirectTo = location.state?.from?.pathname
+      navigate(
+        redirectTo || (loggedInUser.role === 'admin' ? '/admin' : '/profile'),
+        { replace: true }
+      )
     } catch (error) {
       showToast({
         title: 'Login Failed',

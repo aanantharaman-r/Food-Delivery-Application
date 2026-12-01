@@ -1,8 +1,7 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { 
   CreditCard, 
-  Wallet, 
   Banknote, 
   ShieldCheck, 
   MapPin, 
@@ -10,7 +9,9 @@ import {
   MessageSquare,
   Lock,
   ArrowRight,
-  AlertCircle
+  AlertCircle,
+  User,
+  Phone
 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
@@ -18,6 +19,7 @@ import { useToast } from '../components/Toast'
 
 export const Checkout = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const { 
     items, 
     total, 
@@ -25,9 +27,12 @@ export const Checkout = () => {
     deliveryFee, 
     tax, 
     packagingFee, 
-    discountAmount, 
+    discountAmount,
+    appliedCoupon,
     cartCount,
+    addresses,
     selectedAddress,
+    setSelectedAddressId,
     placeOrder,
     removeUnavailableItems,
     validateCartItems
@@ -35,34 +40,92 @@ export const Checkout = () => {
   const { user, token } = useAuth()
   const { showToast } = useToast()
 
+  const defaultAddrString = selectedAddress
+    ? `${selectedAddress.street}, ${selectedAddress.city}${selectedAddress.zip ? ` - ${selectedAddress.zip}` : ''}`
+    : (user?.address || '')
+
+  const [customerName, setCustomerName] = useState(user?.name || '')
+  const [customerPhone, setCustomerPhone] = useState(user?.phone || selectedAddress?.phone || '')
+  const [deliveryAddress, setDeliveryAddress] = useState(defaultAddrString)
   const [paymentMethod, setPaymentMethod] = useState('COD') // 'COD' | 'RAZORPAY'
   const [deliveryNotes, setDeliveryNotes] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
+  const [formErrors, setFormErrors] = useState({})
 
   // Revalidate cart items when Checkout page loads
-  React.useEffect(() => {
+  useEffect(() => {
     if (validateCartItems) {
       validateCartItems()
     }
   }, [])
 
+  // Redirect to cart if cart is empty
+  useEffect(() => {
+    if (items.length === 0) {
+      navigate('/cart', { replace: true })
+    }
+  }, [items.length, navigate])
+
   if (items.length === 0) {
-    navigate('/cart')
     return null
   }
 
   // Check if any items in cart are unavailable
   const unavailableInCart = items.filter(i => i.food && i.food.isAvailable === false)
 
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr.id)
+    setDeliveryAddress(
+      `${addr.street}, ${addr.city}${addr.zip ? ` - ${addr.zip}` : ''}`
+    )
+    if (!customerPhone && addr.phone) {
+      setCustomerPhone(addr.phone)
+    }
+    setFormErrors(prev => ({ ...prev, deliveryAddress: '' }))
+  }
+
+  const validateCheckoutForm = () => {
+    const errors = {}
+    if (!customerName.trim()) {
+      errors.customerName = 'Customer name is required'
+    }
+    const phoneDigits = customerPhone.replace(/\D/g, '')
+    if (!customerPhone.trim() || phoneDigits.length < 7 || phoneDigits.length > 15) {
+      errors.customerPhone = 'Please enter a valid phone number'
+    }
+    if (!deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
+      errors.deliveryAddress = 'Please enter a complete delivery address'
+    }
+    setFormErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
   const handleCompleteOrder = async () => {
     setCheckoutError('')
+
+    // Require JWT authentication so order is saved in MongoDB
+    const activeToken = token || localStorage.getItem('foodie_token')
+    if (!activeToken) {
+      showToast({
+        title: 'Sign in required',
+        description: 'Please sign in to place your order.',
+        variant: 'destructive'
+      })
+      navigate('/login', { state: { from: location } })
+      return
+    }
 
     // Guard against unavailable items
     if (unavailableInCart.length > 0) {
       setCheckoutError(
         `"${unavailableInCart.map(i => i.food.name).join(', ')}" is no longer available. Please remove it before placing your order.`
       )
+      return
+    }
+
+    if (!validateCheckoutForm()) {
+      setCheckoutError('Please complete your name, phone number, and delivery address.')
       return
     }
 
@@ -82,45 +145,49 @@ export const Checkout = () => {
         )
       }
 
-      let savedDbOrder = null
-
-      // Save to real MongoDB if customer is logged in
-      if (token) {
-        const orderPayload = {
-          items: items.map(i => ({
-            food: i.food._id || i.food.id,
-            name: i.food.name,
-            price: Number(i.food.price),
-            quantity: i.quantity
-          })),
-          deliveryAddress: selectedAddress
-            ? `${selectedAddress.street}, ${selectedAddress.city} - ${selectedAddress.zip || '600001'}`
-            : 'Chennai, Tamil Nadu',
-          paymentMethod: paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD',
-          totalAmount: total
-        }
-
-        const response = await fetch('http://localhost:5000/api/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify(orderPayload)
-        })
-
-        const data = await response.json()
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || 'Failed to place order in backend')
-        }
-
-        savedDbOrder = data.order
+      const orderPayload = {
+        items: items.map(i => ({
+          food: i.food._id || i.food.id,
+          name: i.food.name,
+          price: Number(i.food.price),
+          quantity: i.quantity
+        })),
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        deliveryAddress: deliveryAddress.trim(),
+        deliveryNotes: deliveryNotes.trim(),
+        paymentMethod: paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD',
+        couponCode: appliedCoupon?.code || ''
       }
 
+      const response = await fetch('http://localhost:5000/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeToken}`
+        },
+        body: JSON.stringify(orderPayload)
+      })
+
+      const data = await response.json()
+
+      if (response.status === 401) {
+        throw new Error('Your session expired. Please sign in again to complete your order.')
+      }
+
+      if (!response.ok || !data.success || !data.order) {
+        throw new Error(data.message || 'Failed to place order in backend')
+      }
+
+      const savedDbOrder = data.order
+
+      // Clear cart ONLY after successful MongoDB order creation
       const order = placeOrder({
         paymentMethod: paymentMethod === 'RAZORPAY' ? 'Online Payment / Razorpay' : 'Cash on Delivery',
-        deliveryNotes,
+        deliveryNotes: deliveryNotes.trim(),
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        deliveryAddress: deliveryAddress.trim(),
         savedDbOrder
       })
 
@@ -130,7 +197,7 @@ export const Checkout = () => {
         variant: 'success'
       })
 
-      navigate('/order-success', { state: { order } })
+      navigate('/order-success', { state: { order }, replace: true })
     } catch (err) {
       setCheckoutError(err.message || 'Order could not be processed. Please try again.')
       showToast({
@@ -182,31 +249,138 @@ export const Checkout = () => {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Address, Payment, Notes */}
+          {/* Left Column: Customer Details, Address, Payment, Notes */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Delivery Destination Card */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+            {!token && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Lock size={16} className="shrink-0 text-amber-600" />
+                  <span>Please sign in to save and place your order.</span>
+                </div>
+                <Link
+                  to="/login"
+                  state={{ from: location }}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0"
+                >
+                  Sign In
+                </Link>
+              </div>
+            )}
+
+            {/* Customer & Delivery Details Form */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#ff4c24]" />
                   <h3 className="font-bold text-slate-900 text-sm">
-                    Delivering to {selectedAddress?.label || 'Home'}
+                    Customer &amp; Delivery Details
                   </h3>
                 </div>
-                <button
-                  onClick={() => navigate('/cart')}
-                  className="text-xs font-bold text-[#ff4c24] hover:underline cursor-pointer"
-                >
-                  Change
-                </button>
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>25 - 35 mins</span>
+                </div>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {selectedAddress?.street}, {selectedAddress?.city} - {selectedAddress?.zip || '600001'}
-              </p>
-              <div className="flex items-center gap-2 mt-3 text-[11px] text-slate-400">
-                <Clock className="w-3.5 h-3.5" />
-                <span>Estimated Delivery: 25 - 35 minutes</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Customer Name *
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => {
+                        setCustomerName(e.target.value)
+                        setFormErrors(prev => ({ ...prev, customerName: '' }))
+                      }}
+                      placeholder="Enter your full name"
+                      className={`w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border focus:outline-none focus:ring-2 bg-slate-50/50 ${
+                        formErrors.customerName
+                          ? 'border-rose-400 focus:ring-rose-200'
+                          : 'border-slate-200 focus:ring-[#ff4c24]'
+                      }`}
+                    />
+                  </div>
+                  {formErrors.customerName && (
+                    <p className="text-[11px] text-rose-500 mt-1 font-medium">{formErrors.customerName}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Phone Number *
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => {
+                        setCustomerPhone(e.target.value)
+                        setFormErrors(prev => ({ ...prev, customerPhone: '' }))
+                      }}
+                      placeholder="+91 98765 43210"
+                      className={`w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border focus:outline-none focus:ring-2 bg-slate-50/50 ${
+                        formErrors.customerPhone
+                          ? 'border-rose-400 focus:ring-rose-200'
+                          : 'border-slate-200 focus:ring-[#ff4c24]'
+                      }`}
+                    />
+                  </div>
+                  {formErrors.customerPhone && (
+                    <p className="text-[11px] text-rose-500 mt-1 font-medium">{formErrors.customerPhone}</p>
+                  )}
+                </div>
+              </div>
+
+              {addresses && addresses.length > 0 && (
+                <div>
+                  <span className="block text-[11px] font-semibold text-slate-400 mb-1.5">
+                    Quick select saved address:
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {addresses.map(addr => (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                          selectedAddress?.id === addr.id
+                            ? 'border-[#ff4c24] bg-orange-50 text-[#ff4c24]'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {addr.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Delivery Address *
+                </label>
+                <textarea
+                  rows={2}
+                  value={deliveryAddress}
+                  onChange={(e) => {
+                    setDeliveryAddress(e.target.value)
+                    setFormErrors(prev => ({ ...prev, deliveryAddress: '' }))
+                  }}
+                  placeholder="House/Flat No., Street, Landmark, City & Pincode"
+                  className={`w-full text-xs p-3 rounded-2xl border focus:outline-none focus:ring-2 bg-slate-50/50 ${
+                    formErrors.deliveryAddress
+                      ? 'border-rose-400 focus:ring-rose-200'
+                      : 'border-slate-200 focus:ring-[#ff4c24]'
+                  }`}
+                />
+                {formErrors.deliveryAddress && (
+                  <p className="text-[11px] text-rose-500 mt-1 font-medium">{formErrors.deliveryAddress}</p>
+                )}
               </div>
             </div>
 

@@ -11,7 +11,10 @@ export const CartPage = () => {
     increaseQuantity, 
     decreaseQuantity, 
     subtotal, 
-    deliveryFee, 
+    deliveryFee,
+    packagingFee,
+    tax,
+    discountAmount,
     total, 
     cartCount,
     applyCoupon,
@@ -34,28 +37,17 @@ export const CartPage = () => {
     if (!promoInput.trim()) return
     const code = promoInput.trim().toUpperCase()
     if (code === 'FEAST50' || code === 'FOODIE20' || code === 'TOMATO') {
-      applyCoupon({
+      const result = applyCoupon({
         code: code,
         discountPercent: 20,
         maxDiscount: 100,
         minOrder: 150
       })
-      setPromoMessage('Promo code applied successfully!')
+      setPromoMessage(result?.message || 'Promo code applied successfully!')
     } else {
       setPromoMessage('Invalid promo code. Try TOMATO or FEAST50')
     }
   }
-
-  const effectiveDeliveryFee = items.length === 0 ? 0 : (subtotal > 499 ? 0 : 40)
-  const discountVal = appliedCoupon
-    ? appliedCoupon.discountPercent
-      ? Math.min((subtotal * appliedCoupon.discountPercent) / 100, appliedCoupon.maxDiscount || 100)
-      : 50
-    : 0
-
-  const packagingFee = items.length === 0 ? 0 : 20
-  const tax = items.length === 0 ? 0 : Math.round(Math.max(0, subtotal - discountVal) * 0.05)
-  const effectiveTotal = items.length === 0 ? 0 : Math.max(0, subtotal + effectiveDeliveryFee + packagingFee + tax - discountVal)
 
   // Check if any item in cart is unavailable
   const hasUnavailableItems = items.some(entry => entry.food && entry.food.isAvailable === false)
@@ -234,27 +226,37 @@ export const CartPage = () => {
               <div className="flex items-center justify-between py-2 border-b border-slate-200">
                 <span>Delivery Fee</span>
                 <span className="font-medium text-slate-800">
-                  {effectiveDeliveryFee === 0 ? 'FREE' : `₹${effectiveDeliveryFee.toFixed(0)}`}
+                  {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toFixed(0)}`}
                 </span>
               </div>
 
-              {appliedCoupon && (
+              <div className="flex items-center justify-between py-2 border-b border-slate-200">
+                <span>Packaging Fee</span>
+                <span className="font-medium text-slate-800">₹{packagingFee.toFixed(0)}</span>
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-b border-slate-200">
+                <span>Taxes &amp; GST (5%)</span>
+                <span className="font-medium text-slate-800">₹{tax.toFixed(0)}</span>
+              </div>
+
+              {appliedCoupon && discountAmount > 0 && (
                 <div className="flex items-center justify-between py-2 border-b border-slate-200 text-emerald-600">
                   <span>Promo Discount ({appliedCoupon.code})</span>
-                  <span className="font-medium">-₹{discountVal.toFixed(0)}</span>
+                  <span className="font-medium">-₹{discountAmount.toFixed(0)}</span>
                 </div>
               )}
 
               <div className="flex items-center justify-between py-2 text-base font-bold text-slate-900">
                 <span>Total</span>
-                <span>₹{effectiveTotal.toFixed(0)}</span>
+                <span>₹{total.toFixed(0)}</span>
               </div>
             </div>
 
             <div className="pt-4">
               <button
                 onClick={() => navigate('/checkout')}
-                disabled={hasUnavailableItems}
+                disabled={items.length === 0 || hasUnavailableItems}
                 className="w-full sm:w-auto px-8 py-3.5 bg-[#ff4c24] hover:bg-[#e03a14] text-white font-semibold text-xs uppercase tracking-wider rounded-md transition-all shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {hasUnavailableItems ? 'REMOVE OUT OF STOCK ITEMS TO CHECKOUT' : 'PROCEED TO CHECKOUT'}

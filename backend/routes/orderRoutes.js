@@ -31,7 +31,15 @@ router.get("/my", authMiddleware, async (req, res) => {
 // POST /api/orders - place an order
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { items, deliveryAddress, paymentMethod } = req.body;
+    const {
+      items,
+      customerName,
+      customerPhone,
+      deliveryAddress,
+      deliveryNotes,
+      paymentMethod,
+      couponCode,
+    } = req.body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -40,21 +48,47 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    if (!deliveryAddress || !deliveryAddress.trim()) {
+    const resolvedName = (customerName || req.user?.name || "").trim();
+    if (!resolvedName) {
       return res.status(400).json({
         success: false,
-        message: "Delivery address is required",
+        message: "Customer name is required",
       });
     }
 
-    // Verify items and check availability
+    const resolvedPhone = (customerPhone || req.user?.phone || "").trim();
+    const digitsOnly = resolvedPhone.replace(/\D/g, "");
+    if (!resolvedPhone || digitsOnly.length < 7 || digitsOnly.length > 15) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid phone number is required",
+      });
+    }
+
+    if (!deliveryAddress || !deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: "A complete delivery address is required",
+      });
+    }
+
+    const normalizedMethod = String(paymentMethod || "").toUpperCase();
+    if (normalizedMethod !== "COD" && normalizedMethod !== "RAZORPAY") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment method. Supported: COD, RAZORPAY",
+      });
+    }
+
+    // Verify items and check availability against MongoDB
     const verifiedItems = [];
     let calculatedSubtotal = 0;
 
     for (const item of items) {
-      const foodId = typeof item.food === 'string' 
-        ? item.food 
-        : (item.food?._id || item.food?.id || item.foodId || item._id);
+      const foodId =
+        typeof item.food === "string"
+          ? item.food
+          : item.food?._id || item.food?.id || item.foodId || item._id;
       if (!foodId || !mongoose.Types.ObjectId.isValid(foodId)) {
         return res.status(400).json({
           success: false,
@@ -62,11 +96,19 @@ router.post("/", authMiddleware, async (req, res) => {
         });
       }
 
+      const rawQty = Number(item.quantity);
+      if (!Number.isInteger(rawQty) || rawQty < 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Item quantity must be a positive integer",
+        });
+      }
+
       const food = await Food.findById(foodId);
       if (!food) {
         return res.status(400).json({
           success: false,
-          message: `Food item not found or has been removed.`,
+          message: "Food item not found or has been removed.",
         });
       }
 
@@ -77,30 +119,43 @@ router.post("/", authMiddleware, async (req, res) => {
         });
       }
 
-      const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
       verifiedItems.push({
         food: food._id,
         name: food.name,
         price: food.price,
-        quantity: qty,
+        quantity: rawQty,
       });
 
-      calculatedSubtotal += food.price * qty;
+      calculatedSubtotal += food.price * rawQty;
     }
 
-    // Delivery & tax
+    // Server-side coupon validation (matches frontend promo codes)
+    let discountAmount = 0;
+    const normalizedCoupon = couponCode ? String(couponCode).trim().toUpperCase() : "";
+    if (
+      ["FEAST50", "FOODIE20", "TOMATO"].includes(normalizedCoupon) &&
+      calculatedSubtotal >= 150
+    ) {
+      discountAmount = Math.min((calculatedSubtotal * 20) / 100, 100);
+    }
+
+    // Server-side delivery, packaging, tax, and total calculation
     const deliveryFee = calculatedSubtotal > 499 ? 0 : 40;
     const packagingFee = 20;
-    const tax = Math.round(calculatedSubtotal * 0.05);
-    const totalAmount = req.body.totalAmount || (calculatedSubtotal + deliveryFee + packagingFee + tax);
+    const taxableAmount = Math.max(0, calculatedSubtotal - discountAmount);
+    const tax = Math.round(taxableAmount * 0.05);
+    const totalAmount = Math.max(0, taxableAmount + deliveryFee + packagingFee + tax);
 
     const order = await Order.create({
       user: req.user._id,
+      customerName: resolvedName,
+      customerPhone: resolvedPhone,
       items: verifiedItems,
       totalAmount,
       deliveryAddress: deliveryAddress.trim(),
-      paymentMethod: paymentMethod === "RAZORPAY" ? "RAZORPAY" : "COD",
-      paymentStatus: paymentMethod === "RAZORPAY" ? "PAID" : "PENDING",
+      deliveryNotes: deliveryNotes ? String(deliveryNotes).trim() : "",
+      paymentMethod: normalizedMethod,
+      paymentStatus: normalizedMethod === "RAZORPAY" ? "PAID" : "PENDING",
       orderStatus: "PLACED",
     });
 

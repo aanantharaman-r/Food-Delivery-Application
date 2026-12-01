@@ -36,9 +36,24 @@ const orderSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    customerName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    customerPhone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     deliveryAddress: {
       type: String,
       required: true,
+    },
+    deliveryNotes: {
+      type: String,
+      trim: true,
+      default: "",
     },
     paymentMethod: {
       type: String,
