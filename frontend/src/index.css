@@ -4,6 +4,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   :root {
@@ -14,6 +15,7 @@
   body {
     @apply bg-white text-slate-800 antialiased selection:bg-[#ff4c24] selection:text-white;
     font-family: 'Outfit', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: clip;
   }
 }
 

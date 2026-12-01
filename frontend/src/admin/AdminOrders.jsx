@@ -258,7 +258,7 @@ export default function AdminOrders() {
                   </div>
 
                   {/* Status Dropdown */}
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <span className="text-xs font-semibold text-slate-400">Update Status:</span>
                     <div className="relative">
                       <select

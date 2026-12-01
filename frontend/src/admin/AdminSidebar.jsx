@@ -53,7 +53,7 @@ export default function AdminSidebar({ mobileOpen, setMobileOpen }) {
   ]
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-orange-100">
+    <div className="flex h-full flex-col justify-between bg-white border-r border-orange-100 overflow-y-auto">
       {/* Brand Header */}
       <div>
         <div className="flex items-center justify-between px-6 py-5 border-b border-orange-100/70">
@@ -199,7 +199,7 @@ export default function AdminSidebar({ mobileOpen, setMobileOpen }) {
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white z-10 shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="relative flex-1 flex flex-col w-[85vw] max-w-xs bg-white z-10 shadow-2xl animate-in slide-in-from-left duration-200">
             {sidebarContent}
           </div>
         </div>

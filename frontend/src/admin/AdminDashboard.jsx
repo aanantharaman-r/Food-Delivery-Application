@@ -175,7 +175,7 @@ export default function AdminDashboard() {
             <span>Store Operations / Overview</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 break-words">
             Welcome back, {user?.name || 'Admin'} 👋
           </h2>
 
@@ -184,7 +184,7 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={fetchDashboardStats}
             disabled={loading}
@@ -241,7 +241,7 @@ export default function AdminDashboard() {
                     {item.title}
                   </p>
 
-                  <h3 className="mt-2.5 break-words text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                  <h3 className="mt-2.5 break-words text-xl sm:text-2xl 2xl:text-3xl font-extrabold tracking-tight text-slate-900">
                     {loading ? '...' : item.value}
                   </h3>
                 </div>
@@ -272,7 +272,7 @@ export default function AdminDashboard() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Quick Links */}
         <div className="rounded-2xl border border-orange-100/90 bg-white p-6 shadow-2xs lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-lg font-extrabold text-slate-900">Admin Modules</h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -381,7 +381,7 @@ export default function AdminDashboard() {
       {/* Recent Orders Overview */}
       {recentOrders.length > 0 && (
         <section className="bg-white rounded-2xl border border-orange-100 p-6 shadow-2xs">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-lg font-extrabold text-slate-900">Recent Customer Orders</h3>
               <p className="text-xs text-slate-500 mt-0.5">

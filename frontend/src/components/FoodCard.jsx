@@ -49,7 +49,7 @@ export const FoodCard = ({ food }) => {
   const categoryName = typeof food.category === 'object' ? food.category?.name : food.category
 
   return (
-    <div className={`w-full bg-white rounded-2xl shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07),0_10px_20px_-2px_rgba(0,0,0,0.04)] border border-slate-100/80 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl group ${
+    <div className={`w-full min-w-0 bg-white rounded-2xl shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07),0_10px_20px_-2px_rgba(0,0,0,0.04)] border border-slate-100/80 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl group ${
       !isAvailable ? 'opacity-75' : ''
     }`}>
       {/* Food Image Container */}
@@ -145,11 +145,11 @@ export const FoodCard = ({ food }) => {
         </div>
 
         {/* Price & Category */}
-        <div className="mt-3.5 pt-2 flex items-center justify-between">
-          <span className="text-lg font-black text-[#ff4c24]">
+        <div className="mt-3.5 pt-2 flex items-center justify-between gap-2">
+          <span className="text-lg font-black text-[#ff4c24] shrink-0">
             ₹{typeof food.price === 'number' ? food.price.toFixed(0) : food.price}
           </span>
-          <span className="text-[11px] font-medium text-slate-400 capitalize">
+          <span className="text-[11px] font-medium text-slate-400 capitalize truncate max-w-[55%] text-right">
             {categoryName}
           </span>
         </div>

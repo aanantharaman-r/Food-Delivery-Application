@@ -3,7 +3,7 @@ import React from 'react'
 export const CategoryFilter = ({ categories, activeCategory, onCategoryChange }) => {
   return (
     <div className="w-full">
-      <div className="flex items-center gap-7 overflow-x-auto px-2 pt-3 pb-4 scrollbar-none no-scrollbar">
+      <div className="flex items-center gap-4 sm:gap-6 lg:gap-7 overflow-x-auto px-2 pt-3 pb-4 scrollbar-none no-scrollbar">
         {categories.map((cat) => {
           const isActive = activeCategory === cat.id
 

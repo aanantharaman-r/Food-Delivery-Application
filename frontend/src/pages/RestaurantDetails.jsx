@@ -208,7 +208,7 @@ export const RestaurantDetails = () => {
               </div>
 
               {/* Right Rating Big Badge */}
-              <div className="flex items-center md:flex-col items-start md:items-end gap-3 shrink-0">
+              <div className="flex items-center md:flex-col md:items-end gap-3 shrink-0">
                 <div className="flex items-center gap-1.5 bg-emerald-500 text-white px-3.5 py-1.5 rounded-2xl shadow-md shadow-emerald-500/20">
                   <Star className="w-4 h-4 fill-white" />
                   <span className="text-base font-black">{restaurant.rating}</span>
@@ -247,7 +247,7 @@ export const RestaurantDetails = () => {
 
       {/* Navigation Tabs (Menu | Reviews | About) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('menu')}
             className={`px-5 py-2.5 rounded-2xl text-sm font-bold transition-all cursor-pointer ${
